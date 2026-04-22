@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="ORGAPAK OR-T2800 Expert - Assistant vocal pour machine d'emballage">
+  <meta name="theme-color" content="#1a6b3c">
+  <!-- Ajouts iPhone PWA -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="ORGAPAK">
+  <link rel="manifest" href="manifest.json">
+  
+  <title>ORGAPAK OR-T2800 EXPERT</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Outfit:wght@300;500;700;900&display=swap" rel="stylesheet">
+  <style>
+    *{margin:0;padding:0;box-sizing:border-box}
+    :root{
+      --bg:#0c0e12;--surface:#161a22;--surface-2:#1e2330;--accent:#1a6b3c;--accent-glow:#228b4a;
+      --danger:#ef4444;--success:#22c55e;--text-primary:#e8eaed;--text-secondary:#9ca3af;
+      --border:rgba(26,107,60,.12);--border-active:rgba(26,107,60,.35);
+    }
+    body{background:var(--bg);color:var(--text-primary);font-family:'Outfit',sans-serif;min-height:100vh;padding:20px}
+    .container{max-width:900px;margin:0 auto;background:var(--surface);border-radius:20px;padding:30px;border:1px solid var(--border)}
+    .header{text-align:center;margin-bottom:30px}
+    .logo{font-size:32px;font-weight:900;color:var(--accent-glow);margin-bottom:10px}
+    .btn{background:var(--accent);color:white;border:none;padding:14px 28px;border-radius:12px;cursor:pointer;font-weight:700;font-size:16px;margin:8px;transition:0.2s}
+    .btn:hover{background:var(--accent-glow);transform:translateY(-2px)}
+    .btn:disabled{background:#374151;cursor:not-allowed;transform:none}
+    .btn-danger{background:var(--danger)}
+    .status{text-align:center;padding:15px;background:var(--surface-2);border-radius:12px;margin:20px 0;border:1px solid var(--border)}
+    .video-wrap{display:none;margin:20px 0;text-align:center}
+    video{width:100%;max-width:600px;border-radius:12px;border:2px solid var(--border-active)}
+    .controls{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
+    .hidden{display:none !important}
+    .error{color:var(--danger);background:rgba(239,68,68,.1);padding:12px;border-radius:8px;margin:10px 0}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="logo">ORGAPAK OR-T2800</div>
+      <p>Assistant Expert Machine d'Emballage</p>
+    </div>
+
+    <div class="status" id="status">Prêt à démarrer. Cliquez sur le bouton ci-dessous.</div>
+    <div id="errorBox"></div>
+
+    <div class="controls">
+      <button class="btn" id="btnStart" onclick="demarrerExpert()">Démarrer l'Expert OR-T2800</button>
+    </div>
+
+    <div class="controls hidden" id="mediaControls">
+      <button class="btn" onclick="activerCamera()">📷 Activer Caméra</button>
+      <button class="btn" onclick="activerMicro()">🎤 Activer Micro</button>
+      <button class="btn btn-danger" onclick="stopAll()">⏹️ Arrêter</button>
+    </div>
+
+    <div class="video-wrap" id="videoWrap">
+      <video id="video" autoplay playsinline muted></video>
+    </div>
+  </div>
+
+  <script>
+    let stream = null;
+    const status = document.getElementById('status');
+    const errorBox = document.getElementById('errorBox');
+    const video = document.getElementById('video');
+    const videoWrap = document.getElementById('videoWrap');
+    const btnStart = document.getElementById('btnStart');
+    const mediaControls = document.getElementById('mediaControls');
+
+    function showError(msg) {
+      errorBox.innerHTML = `<div class="error">${msg}</div>`;
+    }
+
+    function clearError() {
+      errorBox.innerHTML = '';
+    }
+
+    function demarrerExpert() {
+      // Ne lance PAS le micro/caméra ici. Juste l'UI.
+      clearError();
+      btnStart.classList.add('hidden');
+      mediaControls.classList.remove('hidden');
+      status.textContent = 'Expert démarré. Activez la caméra ou le micro si besoin.';
+    }
+
+    async function activerCamera() {
+      clearError();
+      status.textContent = 'Demande autorisation caméra...';
+      try {
+        // iPhone demande permission SEULEMENT ici après clic direct
+        stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        video.srcObject = stream;
+        videoWrap.style.display = 'block';
+        status.textContent = 'Caméra active ✅';
+      } catch (err) {
+        showError(`Erreur caméra: ${err.message}. Sur iPhone: Réglages → Safari → Caméra → Autoriser`);
+        status.textContent = 'Erreur caméra';
+      }
+    }
+
+    async function activerMicro() {
+      clearError();
+      status.textContent = 'Demande autorisation micro...';
+      try {
+        const audioStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+        // Tu peux traiter audioStream ici
+        status.textContent = 'Micro actif ✅';
+      } catch (err) {
+        showError(`Erreur micro: ${err.message}. Sur iPhone: Réglages → Safari → Micro → Autoriser`);
+        status.textContent = 'Erreur micro';
+      }
+    }
+
+    function stopAll() {
+      if (stream) {
+        stream.getTracks().forEach(track => track.stop());
+        stream = null;
+      }
+      video.srcObject = null;
+      videoWrap.style.display = 'none';
+      mediaControls.classList.add('hidden');
+      btnStart.classList.remove('hidden');
+      status.textContent = 'Arrêté. Prêt à redémarrer.';
+      clearError();
+    }
+
+    // PWA
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('service-worker.js');
+    }
+  </script>
+</body>
+</html>
